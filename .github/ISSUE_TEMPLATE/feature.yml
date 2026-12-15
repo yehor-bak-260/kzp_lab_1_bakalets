@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest an idea for this project
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting a feature!
+  - type: textarea
+    id: feature-description
+    attributes:
+      label: Description
+      description: A concise description of what you're suggesting.
+    validations:
+      required: true
