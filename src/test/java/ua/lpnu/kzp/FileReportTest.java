@@ -19,8 +19,9 @@ class FileReportTest {
     @Test
     void testProcessValidFile() throws IOException {
         Path input = tempDir.resolve("input.csv");
-        String content = "Subject 1;Teacher 1;Monday;101;90\n" +
-                         "Subject 2;Teacher 2;Tuesday;202;45";
+        // dayOfWeek;subject;room;durationMin;studentsCount
+        String content = "Monday;Subject 1;101;90;30\n" +
+                         "Tuesday;Subject 2;202;45;25";
         Files.write(input, content.getBytes(StandardCharsets.UTF_8));
 
         FileReport report = new FileReport();
@@ -36,11 +37,12 @@ class FileReportTest {
     @Test
     void testProcessInvalidLines() throws IOException {
         Path input = tempDir.resolve("input.csv");
-        String content = "Valid;Teacher;Day;100;60\n" +
-                         "Invalid Fields;Teacher;Day\n" + // 3 fields
-                         ";Teacher;Day;101;90\n" + // Empty subject
-                         "Invalid Room;Teacher;Day;abc;90\n" +
-                         "Negative Duration;Teacher;Day;102;-10";
+        // dayOfWeek;subject;room;durationMin;studentsCount
+        String content = "Day;Valid;100;60;20\n" +
+                         "Invalid Fields;Subject;Day\n" + // 3 fields
+                         "Day;;101;90;20\n" + // Empty subject
+                         "Day;Invalid Room;abc;90;20\n" +
+                         "Day;Negative Duration;102;-10;20";
         Files.write(input, content.getBytes(StandardCharsets.UTF_8));
 
         FileReport report = new FileReport();
@@ -50,15 +52,15 @@ class FileReportTest {
         List<String> errors = report.getErrors();
         assertEquals(4, errors.size());
         assertTrue(errors.get(0).contains("Expected 5 fields"));
-        assertTrue(errors.get(1).contains("Subject is empty"));
-        assertTrue(errors.get(2).contains("Invalid room format"));
+        assertTrue(errors.get(1).contains("Subject cannot be empty"));
+        assertTrue(errors.get(2).contains("Invalid number format in CSV"));
         assertTrue(errors.get(3).contains("Duration must be positive"));
     }
 
     @Test
     void testSaveReport() throws IOException {
         Path input = tempDir.resolve("input.csv");
-        Files.write(input, "Sub;Teach;Day;10;20".getBytes(StandardCharsets.UTF_8));
+        Files.write(input, "Day;Sub;10;20;5".getBytes(StandardCharsets.UTF_8));
 
         FileReport report = new FileReport();
         report.process(input);
