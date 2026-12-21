@@ -1,11 +1,11 @@
 package ua.lpnu.kzp;
 
-import java.io.IOException;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import ua.lpnu.kzp.cli.CliParser;
+import ua.lpnu.kzp.cli.CliOptions;
+import ua.lpnu.kzp.controller.ScheduleController;
 
 /**
- * Main class to run the Schedule management application.
+ * Main entry point for the application.
  */
 public class Main {
 
@@ -15,39 +15,29 @@ public class Main {
      * @param args command line arguments
      */
     public static void main(String[] args) {
-        Path inputPath = Paths.get("data/input.csv");
-        Path outputPath = Paths.get("out/report.txt");
+        CliParser parser = new CliParser();
+        try {
+            CliOptions options = parser.parse(args);
 
-        for (int i = 0; i < args.length; i++) {
-            if ("--help".equals(args[i])) {
-                printHelp();
+            if (options.help()) {
+                parser.printHelp();
                 return;
-            } else if ("--version".equals(args[i])) {
+            }
+
+            if (options.version()) {
                 System.out.println(BuildInfo.getFullVersion());
                 return;
-            } else if ("--input".equals(args[i]) && i + 1 < args.length) {
-                inputPath = Paths.get(args[++i]);
-            } else if ("--output".equals(args[i]) && i + 1 < args.length) {
-                outputPath = Paths.get(args[++i]);
             }
-        }
 
-        try {
-            FileReport report = new FileReport();
-            report.process(inputPath);
-            report.saveReport(outputPath);
-            System.out.println("Report generated successfully to " + outputPath);
-        } catch (IOException e) {
-            System.err.println("Error processing files: " + e.getMessage());
-        }
-    }
+            ScheduleController controller = new ScheduleController();
+            controller.run(options);
 
-    private static void printHelp() {
-        System.out.println("Usage: java -jar lab01.jar [options]");
-        System.out.println("Options:");
-        System.out.println("  --help            Print this help message");
-        System.out.println("  --version         Print application version");
-        System.out.println("  --input <file>    Path to input CSV file (default: data/input.csv)");
-        System.out.println("  --output <file>   Path to output report file (default: out/report.txt)");
+        } catch (IllegalArgumentException e) {
+            System.err.println("Invalid arguments: " + e.getMessage());
+            System.exit(1);
+        } catch (Exception e) {
+            System.err.println("Error: " + e.getMessage());
+            System.exit(1);
+        }
     }
 }

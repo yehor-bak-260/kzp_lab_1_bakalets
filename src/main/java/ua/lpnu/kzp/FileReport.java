@@ -1,5 +1,8 @@
 package ua.lpnu.kzp;
 
+import ua.lpnu.kzp.model.Lesson;
+import ua.lpnu.kzp.model.ScheduleSummary;
+
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -36,74 +39,29 @@ public class FileReport {
                 if (line.isBlank()) {
                     continue;
                 }
-                parseLine(line, lineNumber);
+                try {
+                    Lesson lesson = Lesson.fromCsv(line);
+                    updateStats(lesson);
+                } catch (IllegalArgumentException e) {
+                    errors.add(String.format(Locale.ROOT, "Line %d: %s", lineNumber, e.getMessage()));
+                }
             }
         }
     }
 
-    private void parseLine(String line, int lineNumber) {
-        String[] fields = line.split(";", -1);
-        if (fields.length != 5) {
-            errors.add(String.format(Locale.ROOT, "Line %d: Expected 5 fields, found %d", lineNumber, fields.length));
-            return;
-        }
-
-        String subject = fields[0].trim();
-        String teacher = fields[1].trim();
-        String day = fields[2].trim();
-        String roomStr = fields[3].trim();
-        String durationStr = fields[4].trim();
-
-        if (subject.isEmpty()) {
-            errors.add(String.format(Locale.ROOT, "Line %d: Subject is empty", lineNumber));
-            return;
-        }
-        if (teacher.isEmpty()) {
-            errors.add(String.format(Locale.ROOT, "Line %d: Teacher is empty", lineNumber));
-            return;
-        }
-        if (day.isEmpty()) {
-            errors.add(String.format(Locale.ROOT, "Line %d: Day is empty", lineNumber));
-            return;
-        }
-
-        int room;
-        try {
-            room = Integer.parseInt(roomStr);
-            if (room <= 0) {
-                errors.add(String.format(Locale.ROOT, "Line %d: Room must be positive (found %d)", lineNumber, room));
-                return;
-            }
-        } catch (NumberFormatException e) {
-            errors.add(String.format(Locale.ROOT, "Line %d: Invalid room format '%s'", lineNumber, roomStr));
-            return;
-        }
-
-        int duration;
-        try {
-            duration = Integer.parseInt(durationStr);
-            if (duration <= 0) {
-                errors.add(String.format(Locale.ROOT, "Line %d: Duration must be positive (found %d)", lineNumber, duration));
-                return;
-            }
-        } catch (NumberFormatException e) {
-            errors.add(String.format(Locale.ROOT, "Line %d: Invalid duration format '%s'", lineNumber, durationStr));
-            return;
-        }
-
-        // Record is valid
+    private void updateStats(Lesson lesson) {
         validCount++;
-        totalDurationMin += duration;
-        if (room < minRoom) {
-            minRoom = room;
+        totalDurationMin += lesson.durationMin();
+        if (lesson.room() < minRoom) {
+            minRoom = lesson.room();
         }
-        if (duration > maxDurationMin) {
-            maxDurationMin = duration;
+        if (lesson.durationMin() > maxDurationMin) {
+            maxDurationMin = lesson.durationMin();
         }
     }
 
     /**
-     * Saves the report to the specified output file.
+     * Saves the report to the specified output file and also prints it to the console.
      *
      * @param outputPath path to the output report file
      * @throws IOException if an I/O error occurs
@@ -114,23 +72,43 @@ public class FileReport {
             Files.createDirectories(parent);
         }
 
+        ScheduleSummary summary = getSummary();
+        String reportText = formatReport(summary);
+
+        // Output to console
+        System.out.print(reportText);
+
+        // Output to file
         try (BufferedWriter writer = Files.newBufferedWriter(outputPath, StandardCharsets.UTF_8)) {
-            int actualMinRoom = (validCount == 0) ? 0 : minRoom;
-            int actualMaxDuration = (validCount == 0) ? 0 : maxDurationMin;
+            writer.write(reportText);
+        }
+    }
 
-            writer.write(String.format(Locale.ROOT, "Valid records: %d%n", validCount));
-            writer.write(String.format(Locale.ROOT, "Total duration (min): %d%n", totalDurationMin));
-            writer.write(String.format(Locale.ROOT, "Minimum room number: %d%n", actualMinRoom));
-            writer.write(String.format(Locale.ROOT, "Maximum duration (min): %d%n", actualMaxDuration));
+    private String formatReport(ScheduleSummary summary) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(String.format(Locale.ROOT, "Valid records: %d%n", summary.validCount()));
+        sb.append(String.format(Locale.ROOT, "Total duration (min): %d%n", summary.totalDurationMin()));
+        sb.append(String.format(Locale.ROOT, "Minimum room number: %d%n", summary.minRoom()));
+        sb.append(String.format(Locale.ROOT, "Maximum duration (min): %d%n", summary.maxDurationMin()));
 
-            if (!errors.isEmpty()) {
-                writer.write(String.format(Locale.ROOT, "%nErrors found:%n"));
-                for (String error : errors) {
-                    writer.write(error);
-                    writer.write(System.lineSeparator());
-                }
+        if (!errors.isEmpty()) {
+            sb.append(String.format(Locale.ROOT, "%nErrors found:%n"));
+            for (String error : errors) {
+                sb.append(String.format(Locale.ROOT, "%s%n", error));
             }
         }
+        return sb.toString();
+    }
+
+    /**
+     * Returns the summary statistics.
+     *
+     * @return ScheduleSummary object
+     */
+    public ScheduleSummary getSummary() {
+        int actualMinRoom = (validCount == 0) ? 0 : minRoom;
+        int actualMaxDuration = (validCount == 0) ? 0 : maxDurationMin;
+        return new ScheduleSummary(validCount, totalDurationMin, actualMinRoom, actualMaxDuration);
     }
 
     // Getters for testing
